@@ -29,7 +29,6 @@ class Chamado(ABC):
         self.descricao = descricao
         self.solicitante = solicitante
         self.tecnico = tecnico
-
         if isinstance(data_abertura, str):
             self._data_abertura = datetime.fromisoformat(data_abertura)
         else:
@@ -133,9 +132,9 @@ class Chamado(ABC):
             "solicitante": self._solicitante.to_dict(),
             "tecnico": self._tecnico.to_dict(),
             "status": self._status,
-            "data_abertura": self._data_abertura.isoformat(),
+            "data_abertura": self._data_abertura.isoformat() if isinstance(self._data_abertura, datetime) else self._data_abertura,
             "prazo_sla": self.calcular_prazo_sla().isoformat(),
             "fora_do_prazo": self.esta_fora_do_prazo(),
             "solucao": self._solucao,
-            "data_fechamento": self._data_fechamento.isoformat() if self._data_fechamento else None,
+            "data_fechamento": self._data_fechamento.isoformat() if isinstance(self._data_fechamento, datetime) else self._data_fechamento,
         }

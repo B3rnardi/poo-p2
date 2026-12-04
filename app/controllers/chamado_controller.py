@@ -40,7 +40,8 @@ class ChamadoController:
         abertos = [
             c
             for c in self._repo_chamados.listar()
-            if c.get("status") != "fechado" and c.get("tecnico", {}).get("id") == tecnico_id
+            if str(c.get("status", "")).strip().upper() != "FECHADO"
+            and (c.get("tecnico_id") == tecnico_id or c.get("tecnico", {}).get("id") == tecnico_id)
         ]
         if len(abertos) >= self.LIMITE_CHAMADOS_ABERTOS:
             raise ConflitoError(
@@ -82,21 +83,49 @@ class ChamadoController:
             data_abertura=dado.get("data_abertura"),
             status=dado.get("status", "aberto"),
             solucao=dado.get("solucao"),
+            data_fechamento=dado.get("data_fechamento"),
             **extras,
         )
 
     # ==================== OPERAÇÕES ====================
 
-    def listar_chamados(self, tipo: str | None = None) -> list[dict]:
+    def listar_chamados(
+        self,
+        status: str | None = None,
+        tipo: str | None = None,
+        tecnico_id: int | None = None,
+        solicitante_id: int | None = None,
+        fora_do_prazo: bool | None = None,
+    ) -> list[dict]:
         chamados = self._repo_chamados.listar()
-        if tipo:
-            tipo_norm = tipo.strip().lower()
-            if tipo_norm not in self.TIPOS_CHAMADO:
-                raise DadoInvalidoError(
-                    f"Tipo '{tipo}' inválido. Use: {', '.join(self.TIPOS_CHAMADO.keys())}."
-                )
-            return [c for c in chamados if c.get("tipo") == tipo_norm]
-        return chamados
+        resultado = []
+        for c in chamados:
+            if status:
+                st_norm = status.strip().upper()
+                c_st = str(c.get("status", "")).strip().upper()
+                if c_st != st_norm:
+                    continue
+            if tipo:
+                tipo_norm = tipo.strip().lower()
+                if tipo_norm not in self.TIPOS_CHAMADO:
+                    raise DadoInvalidoError(
+                        f"Tipo '{tipo}' inválido. Use: {', '.join(self.TIPOS_CHAMADO.keys())}."
+                    )
+                if c.get("tipo", "").lower() != tipo_norm:
+                    continue
+            if tecnico_id is not None:
+                tec_id = c.get("tecnico_id") or c.get("tecnico", {}).get("id")
+                if tec_id != tecnico_id:
+                    continue
+            if solicitante_id is not None:
+                sol_id = c.get("solicitante_id") or c.get("solicitante", {}).get("id")
+                if sol_id != solicitante_id:
+                    continue
+            if fora_do_prazo is not None:
+                if c.get("fora_do_prazo") != fora_do_prazo:
+                    continue
+            resultado.append(c)
+        return resultado
 
     def buscar_chamado(self, chamado_id: int) -> dict:
         dado = self._repo_chamados.buscar_por_id(chamado_id)
@@ -113,6 +142,9 @@ class ChamadoController:
         tecnico_id: int,
         detalhe_especifico: str | None = None,
         data_abertura: str | None = None,
+        equipamento: str | None = None,
+        sistema: str | None = None,
+        localizacao: str | None = None,
     ) -> dict:
         tipo_norm = tipo.strip().lower()
         classe = self.TIPOS_CHAMADO.get(tipo_norm)
@@ -132,7 +164,15 @@ class ChamadoController:
         tecnico = Tecnico(**tecnico_dict)
 
         chave_extra, padrao_extra = self.ATRIBUTO_ESPECIFICO[tipo_norm]
-        extras = {chave_extra: detalhe_especifico or padrao_extra}
+        detalhe = detalhe_especifico
+        if tipo_norm == "hardware":
+            detalhe = equipamento or detalhe_especifico
+        elif tipo_norm == "software":
+            detalhe = sistema or detalhe_especifico
+        elif tipo_norm == "rede":
+            detalhe = localizacao or detalhe_especifico
+
+        extras = {chave_extra: detalhe or padrao_extra}
 
         chamado = classe(
             id=novo_id,
@@ -156,13 +196,15 @@ class ChamadoController:
         tecnico_id: int | None = None,
     ) -> dict:
         dado_atual = self.buscar_chamado(chamado_id)
-        if dado_atual.get("status") == "fechado":
+        if str(dado_atual.get("status", "")).strip().upper() == "FECHADO":
             raise ConflitoError("Não é possível alterar um chamado já fechado.")
 
-        if tecnico_id is not None and tecnico_id != dado_atual["tecnico"]["id"]:
+        tec_atual_id = dado_atual.get("tecnico_id") or dado_atual.get("tecnico", {}).get("id")
+        if tecnico_id is not None and tecnico_id != tec_atual_id:
             novo_tecnico = self._pessoa_controller.buscar_tecnico(tecnico_id)
             self._validar_limite_tecnico(tecnico_id)
             dado_atual["tecnico"] = novo_tecnico
+            dado_atual["tecnico_id"] = tecnico_id
 
         chamado = self._reconstruir_chamado(dado_atual)
 
@@ -177,7 +219,7 @@ class ChamadoController:
 
     def fechar_chamado(self, chamado_id: int, solucao: str) -> dict:
         dado_atual = self.buscar_chamado(chamado_id)
-        if dado_atual.get("status") == "fechado":
+        if str(dado_atual.get("status", "")).strip().upper() == "FECHADO":
             raise ConflitoError(f"O chamado {chamado_id} já está fechado.")
 
         chamado = self._reconstruir_chamado(dado_atual)
@@ -197,7 +239,7 @@ class ChamadoController:
         fora_do_prazo = []
 
         for dado in self._repo_chamados.listar():
-            if dado.get("status") == "fechado":
+            if str(dado.get("status", "")).strip().upper() == "FECHADO":
                 continue
 
             chamado = self._reconstruir_chamado(dado)
