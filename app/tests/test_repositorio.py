@@ -48,3 +48,14 @@ def test_repositorio_json_corrupted_file(tmp_path):
 
     repo = RepositorioJson(str(arquivo))
     assert repo.listar() == []
+
+def test_repositorio_json_persistencia_entre_instancias(tmp_path):
+    arquivo = tmp_path / "persistencia.json"
+    repo_instancia_1 = RepositorioJson(str(arquivo))
+    repo_instancia_1.salvar({"id": 1, "tipo": "rede", "titulo": "Queda de rede", "status": "aberto"})
+
+    # Simula reinicialização criando uma nova instância apontando para o mesmo arquivo
+    repo_instancia_2 = RepositorioJson(str(arquivo))
+    registros = repo_instancia_2.listar()
+    assert len(registros) == 1
+    assert registros[0]["titulo"] == "Queda de rede"
