@@ -1,10 +1,40 @@
+from abc import ABC, abstractmethod
 import json
 import os
 from typing import Any, Optional
 
 
-class RepositorioJson:
-    """Repositório genérico para persistência de dados em arquivos JSON."""
+class RepositorioInterface(ABC):
+    """Interface abstrata (contrato) para o padrão Repositório."""
+
+    @abstractmethod
+    def listar(self) -> list[dict[str, Any]]:
+        """Retorna todos os registros armazenados."""
+        pass
+
+    @abstractmethod
+    def buscar_por_id(self, id: int) -> Optional[dict[str, Any]]:
+        """Busca um registro pelo seu ID."""
+        pass
+
+    @abstractmethod
+    def salvar(self, dado: dict[str, Any]) -> dict[str, Any]:
+        """Salva um novo registro."""
+        pass
+
+    @abstractmethod
+    def atualizar(self, id: int, dado: dict[str, Any]) -> Optional[dict[str, Any]]:
+        """Atualiza um registro existente."""
+        pass
+
+    @abstractmethod
+    def remover(self, id: int) -> bool:
+        """Remove um registro pelo ID."""
+        pass
+
+
+class RepositorioJson(RepositorioInterface):
+    """Repositório concreto para persistência de dados em arquivos JSON."""
 
     def __init__(self, caminho_arquivo: str):
         self._caminho_arquivo = caminho_arquivo
@@ -20,6 +50,7 @@ class RepositorioJson:
 
     def _carregar(self) -> list[dict[str, Any]]:
         if not os.path.exists(self._caminho_arquivo):
+            self._garantir_arquivo()
             return []
         try:
             with open(self._caminho_arquivo, "r", encoding="utf-8") as f:
