@@ -1,14 +1,16 @@
 from abc import ABC, abstractmethod
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Optional
-from uuid import uuid4
 
 from app.models.excecoes import ConflitoError, DadoInvalidoError
 
 if TYPE_CHECKING:
-    from app.models.pessoa import Solicitante, Tecnico
+    from app.models.solicitante import Solicitante
+    from app.models.tecnico import Tecnico
+
 
 class Chamado(ABC):
+    TIPO: str = "chamado"
 
     def __init__(
         self,
@@ -17,9 +19,9 @@ class Chamado(ABC):
         solicitante: "Solicitante",
         tecnico: "Tecnico",
         data_abertura: Optional[datetime] = None,
-        id: Optional[str] = None,
+        id: Optional[int] = None,
     ):
-        self._id = id or str(uuid4())
+        self._id = id
         self.titulo = titulo
         self.descricao = descricao
         self.solicitante = solicitante
@@ -30,7 +32,7 @@ class Chamado(ABC):
         self._data_fechamento: Optional[datetime] = None
 
     @property
-    def id(self) -> str:
+    def id(self) -> Optional[int]:
         return self._id
 
     @property
@@ -89,14 +91,12 @@ class Chamado(ABC):
     def data_fechamento(self) -> Optional[datetime]:
         return self._data_fechamento
 
-    @property
     @abstractmethod
-    def tipo(self) -> str:
+    def prazo_sla(self) -> int:
         pass
 
-    @abstractmethod
     def calcular_prazo_sla(self) -> datetime:
-        pass
+        return self._data_abertura + timedelta(hours=self.prazo_sla())
 
     def esta_fora_do_prazo(self, referencia: Optional[datetime] = None) -> bool:
         momento_verificacao = self._data_fechamento or referencia or datetime.now()
@@ -115,7 +115,7 @@ class Chamado(ABC):
     def to_dict(self) -> dict:
         return {
             "id": self._id,
-            "tipo": self.tipo,
+            "tipo": self.TIPO,
             "titulo": self._titulo,
             "descricao": self._descricao,
             "solicitante_id": self._solicitante.id,
