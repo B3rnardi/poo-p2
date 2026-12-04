@@ -18,18 +18,30 @@ class Chamado(ABC):
         descricao: str,
         solicitante: "Solicitante",
         tecnico: "Tecnico",
-        data_abertura: Optional[datetime] = None,
+        data_abertura: Optional[datetime | str] = None,
         id: Optional[int] = None,
+        status: str = "aberto",
+        solucao: Optional[str] = None,
+        data_fechamento: Optional[datetime | str] = None,
     ):
         self._id = id
         self.titulo = titulo
         self.descricao = descricao
         self.solicitante = solicitante
         self.tecnico = tecnico
-        self._data_abertura = data_abertura or datetime.now()
-        self._status = "ABERTO"
-        self._solucao: Optional[str] = None
-        self._data_fechamento: Optional[datetime] = None
+
+        if isinstance(data_abertura, str):
+            self._data_abertura = datetime.fromisoformat(data_abertura)
+        else:
+            self._data_abertura = data_abertura or datetime.now()
+
+        self._status = status.lower() if status else "aberto"
+        self._solucao: Optional[str] = solucao
+
+        if isinstance(data_fechamento, str):
+            self._data_fechamento: Optional[datetime] = datetime.fromisoformat(data_fechamento)
+        else:
+            self._data_fechamento = data_fechamento
 
     @property
     def id(self) -> Optional[int]:
@@ -103,13 +115,13 @@ class Chamado(ABC):
         return momento_verificacao > self.calcular_prazo_sla()
 
     def fechar(self, solucao: str) -> None:
-        if self._status == "FECHADO":
+        if self._status == "fechado":
             raise ConflitoError("O chamado já se encontra fechado.")
         if not solucao or not solucao.strip():
             raise DadoInvalidoError("Um chamado não pode ser fechado sem uma solução escrita.")
 
         self._solucao = solucao.strip()
-        self._status = "FECHADO"
+        self._status = "fechado"
         self._data_fechamento = datetime.now()
 
     def to_dict(self) -> dict:
@@ -118,8 +130,8 @@ class Chamado(ABC):
             "tipo": self.TIPO,
             "titulo": self._titulo,
             "descricao": self._descricao,
-            "solicitante_id": self._solicitante.id,
-            "tecnico_id": self._tecnico.id,
+            "solicitante": self._solicitante.to_dict(),
+            "tecnico": self._tecnico.to_dict(),
             "status": self._status,
             "data_abertura": self._data_abertura.isoformat(),
             "prazo_sla": self.calcular_prazo_sla().isoformat(),

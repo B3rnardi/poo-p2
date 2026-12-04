@@ -3,7 +3,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 TipoChamadoLiteral = Literal["hardware", "software", "rede"]
-StatusChamadoLiteral = Literal["ABERTO", "FECHADO"]
+StatusChamadoLiteral = Literal["aberto", "fechado"]
 
 
 class PessoaBase(BaseModel):
@@ -47,9 +47,9 @@ class ChamadoCreate(BaseModel):
     descricao: str = Field(..., min_length=5, description="Detalhamento técnico da solicitação")
     solicitante_id: int = Field(..., description="Identificador do solicitante")
     tecnico_id: int = Field(..., description="Identificador do técnico responsável")
-    equipamento: Optional[str] = Field(None, description="Obrigatório para chamados de hardware")
-    sistema: Optional[str] = Field(None, description="Obrigatório para chamados de software")
-    localizacao: Optional[str] = Field(None, description="Obrigatório para chamados de rede")
+    detalhe_especifico: Optional[str] = Field(
+        None, description="Equipamento (hardware), sistema (software) ou localização (rede)"
+    )
 
 
 class ChamadoUpdate(BaseModel):
@@ -67,13 +67,14 @@ class ChamadoResponse(BaseModel):
     tipo: TipoChamadoLiteral
     titulo: str
     descricao: str
-    solicitante_id: int
-    tecnico_id: int
+    solicitante: SolicitanteResponse
+    tecnico: TecnicoResponse
     status: StatusChamadoLiteral
     data_abertura: datetime
     prazo_sla: datetime
     prazo_sla_horas: Optional[int] = None
     fora_do_prazo: bool
+    horas_atraso: Optional[float] = None
     equipamento: Optional[str] = None
     sistema: Optional[str] = None
     localizacao: Optional[str] = None

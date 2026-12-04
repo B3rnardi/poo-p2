@@ -8,7 +8,6 @@ from app.models.schemas import (
     ChamadoFechamento,
     ChamadoResponse,
     ChamadoUpdate,
-    StatusChamadoLiteral,
     TipoChamadoLiteral,
 )
 
@@ -18,30 +17,20 @@ controller = ChamadoController()
 
 @router.get("", response_model=list[ChamadoResponse], status_code=status.HTTP_200_OK)
 def listar_chamados(
-    status_chamado: Optional[StatusChamadoLiteral] = Query(
-        None, alias="status", description="Filtrar por status (ABERTO ou FECHADO)"
-    ),
     tipo: Optional[TipoChamadoLiteral] = Query(
         None, description="Filtrar por tipo (hardware, software ou rede)"
     ),
-    tecnico_id: Optional[int] = Query(
-        None, description="Filtrar pelo ID do técnico responsável"
-    ),
-    solicitante_id: Optional[int] = Query(
-        None, description="Filtrar pelo ID do solicitante"
-    ),
-    fora_do_prazo: Optional[bool] = Query(
-        None, description="Filtrar chamados vencidos (true) ou dentro do prazo (false)"
-    ),
 ):
     try:
-        return controller.listar_chamados(
-            status=status_chamado,
-            tipo=tipo,
-            tecnico_id=tecnico_id,
-            solicitante_id=solicitante_id,
-            fora_do_prazo=fora_do_prazo,
-        )
+        return controller.listar_chamados(tipo=tipo)
+    except ErroNegocio as e:
+        raise HTTPException(status_code=e.status_code, detail=e.mensagem)
+
+
+@router.get("/fora-do-prazo", response_model=list[ChamadoResponse], status_code=status.HTTP_200_OK)
+def listar_chamados_fora_do_prazo():
+    try:
+        return controller.listar_fora_do_prazo()
     except ErroNegocio as e:
         raise HTTPException(status_code=e.status_code, detail=e.mensagem)
 
@@ -63,9 +52,7 @@ def criar_chamado(dados: ChamadoCreate):
             descricao=dados.descricao,
             solicitante_id=dados.solicitante_id,
             tecnico_id=dados.tecnico_id,
-            equipamento=dados.equipamento,
-            sistema=dados.sistema,
-            localizacao=dados.localizacao,
+            detalhe_especifico=dados.detalhe_especifico,
         )
     except ErroNegocio as e:
         raise HTTPException(status_code=e.status_code, detail=e.mensagem)
