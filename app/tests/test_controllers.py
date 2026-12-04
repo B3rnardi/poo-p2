@@ -76,7 +76,7 @@ def test_chamado_controller_criacao_e_listagem(tmp_path):
     assert ch1["tipo"] == "hardware"
     assert ch1["titulo"] == "Computador não liga"
     assert ch1["equipamento"] == "PC-01"
-    assert ch1["status"] == "ABERTO"
+    assert ch1["status"] == "aberto"
 
     ch2 = chamado_ctrl.criar_chamado(
         tipo="rede",
